@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thổi Bóng Theo Số</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <!-- removed element_sdk.js -->
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Baloo 2', cursive; }
+
+    @keyframes floatIdle {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-12px) rotate(2deg); }
+      50% { transform: translateY(-6px) rotate(-1deg); }
+      75% { transform: translateY(-16px) rotate(1.5deg); }
+    }
+
+    @keyframes flyAway {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      20% { transform: translateY(0) scale(1.35); opacity: 1; }
+      100% { transform: translateY(-800px) scale(0.5) rotate(15deg); opacity: 0; }
+    }
+
+    @keyframes deflate {
+      0% { transform: scale(1) rotate(0deg); opacity: 1; }
+      15% { transform: scale(1.1) rotate(2deg); }
+      30% { transform: scale(0.85, 1.1) rotate(-5deg); }
+      50% { transform: scale(1.05, 0.7) rotate(8deg); }
+      70% { transform: scale(0.6, 0.5) rotate(-10deg); opacity: 0.7; }
+      85% { transform: scale(0.4, 0.35) rotate(15deg); opacity: 0.4; }
+      100% { transform: scale(0.3, 0.2) rotate(20deg); opacity: 0; }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+      50% { transform: scale(1.15) rotate(3deg); opacity: 1; }
+      70% { transform: scale(0.95) rotate(-1deg); }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(400px) rotate(720deg); opacity: 0; }
+    }
+
+    @keyframes slideUp {
+      0% { transform: translateY(40px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @keyframes starBurst {
+      0% { transform: scale(0) rotate(0deg); opacity: 1; }
+      50% { transform: scale(1.2) rotate(180deg); opacity: 0.8; }
+      100% { transform: scale(0) rotate(360deg); opacity: 0; }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-5px) rotate(-1deg); }
+      80% { transform: translateX(5px) rotate(1deg); }
+    }
+
+    .balloon-idle { animation: floatIdle 3s ease-in-out infinite; }
+    .balloon-fly { animation: flyAway 1.4s ease-in forwards; }
+    .balloon-deflate { animation: deflate 0.9s ease-in forwards; pointer-events: none; }
+    .balloon-pop-in { animation: popIn 0.5s ease-out forwards; }
+    .slide-up { animation: slideUp 0.6s ease-out forwards; }
+    .pulse-anim { animation: pulse 1.5s ease-in-out infinite; }
+    .shake-anim { animation: shake 0.5s ease-in-out; }
+
+    .balloon-container { cursor: pointer; transition: filter 0.2s; }
+    .balloon-container:hover { filter: brightness(1.1) drop-shadow(0 4px 12px rgba(0,0,0,0.2)); }
+    .balloon-container.disabled { pointer-events: none; }
+
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      animation: confettiFall 2.5s ease-in forwards;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .star-burst {
+      position: absolute;
+      animation: starBurst 0.8s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255,255,255,0.25);
+      border-radius: 50%;
+      filter: blur(8px);
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <!-- removed data_sdk.js -->
+ </head>
+ <body class="h-full">
+  <div id="app-wrapper" class="w-full h-full overflow-auto relative" style="background: linear-gradient(180deg, #1a1a4e 0%, #2d1b69 30%, #4a2c8a 60%, #7b4fc7 85%, #a873e0 100%);"><!-- Clouds decoration -->
+   <div class="cloud" style="width:160px;height:60px;top:8%;left:5%;opacity:0.3;"></div>
+   <div class="cloud" style="width:200px;height:70px;top:15%;right:10%;opacity:0.2;"></div>
+   <div class="cloud" style="width:120px;height:45px;top:25%;left:50%;opacity:0.15;"></div><!-- Stars decoration -->
+   <div id="stars-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div><!-- Main content -->
+   <div class="relative z-10 flex flex-col items-center w-full min-h-full px-4 py-6"><!-- Header -->
+    <div class="text-center mb-2">
+     <h1 id="game-title" class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white drop-shadow-lg" style="text-shadow: 0 3px 15px rgba(168,115,224,0.6);">🎈 Thổi Bóng Theo Số</h1>
+     <p class="text-purple-200 mt-1 text-sm sm:text-base opacity-80">Môn Toán – Ôn tập phép cộng ba chữ số</p>
+    </div><!-- Score & Progress bar -->
+    <div class="w-full max-w-lg mb-4">
+     <div class="flex justify-between items-center mb-2 px-1">
+      <div id="score-display" class="flex items-center gap-2 text-yellow-300 font-bold text-lg"><span>⭐</span> <span id="score-num">0</span><span class="text-purple-300 font-normal text-sm"> điểm</span>
+      </div>
+      <div id="round-display" class="text-purple-200 font-semibold text-sm">
+       Câu <span id="current-round">1</span> / <span id="total-rounds">10</span>
+      </div>
+     </div>
+     <div class="w-full h-3 rounded-full overflow-hidden" style="background:rgba(255,255,255,0.15);">
+      <div id="progress-bar" class="h-full rounded-full transition-all duration-700 ease-out" style="width:0%; background: linear-gradient(90deg, #f59e0b, #f97316, #ef4444);"></div>
+     </div>
+    </div><!-- Question area -->
+    <div id="question-area" class="w-full max-w-lg mb-4 slide-up">
+     <div class="rounded-2xl p-4 sm:p-5 text-center relative overflow-hidden" style="background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.15);">
+      <p id="question-label" class="text-purple-200 text-sm mb-1">Kết quả phép cộng là bao nhiêu?</p>
+      <div id="math-expression" class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-wider" style="text-shadow: 0 2px 10px rgba(0,0,0,0.3);"><!-- filled by JS -->
+      </div>
+     </div>
+    </div><!-- Feedback message -->
+    <div id="feedback-area" class="h-10 flex items-center justify-center mb-2">
+     <p id="feedback-msg" class="text-lg sm:text-xl font-bold transition-opacity duration-300 opacity-0"></p>
+    </div><!-- Balloons grid -->
+    <div id="balloons-grid" class="grid grid-cols-2 gap-4 sm:gap-6 w-full max-w-md mb-6"><!-- 4 balloons inserted by JS -->
+    </div><!-- Next button (hidden initially) --> <button id="next-btn" class="hidden px-8 py-3 rounded-full font-bold text-lg text-white transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg" style="background: linear-gradient(135deg, #f59e0b, #f97316);" onclick="nextRound()"> Câu tiếp theo ➜ </button> <!-- Game Over screen -->
+    <div id="game-over" class="hidden w-full max-w-md text-center">
+     <div class="rounded-3xl p-6 sm:p-8" style="background: rgba(255,255,255,0.12); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.2);">
+      <div class="text-6xl mb-3">
+       🏆
+      </div>
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-yellow-300 mb-2">Hoàn thành!</h2>
+      <p class="text-purple-100 text-lg mb-1">Tổng điểm của bạn</p>
+      <p id="final-score" class="text-5xl font-extrabold text-white mb-1">0</p>
+      <p id="final-stars" class="text-yellow-400 text-2xl mb-4"></p>
+      <p id="final-msg" class="text-purple-200 mb-6"></p><button class="px-8 py-3 rounded-full font-bold text-lg text-white transition-all duration-300 hover:scale-105 active:scale-95 shadow-lg" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);" onclick="restartGame()"> 🔄 Chơi lại </button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+  // ── Config & State ──
+  const defaultConfig = {
+    game_title: 'Thổi Bóng Theo Số',
+    question_text: 'Kết quả phép cộng là bao nhiêu?',
+    correct_text: 'Giỏi lắm! 🎉',
+    wrong_text: 'Sai rồi! Thử lại nha 😄',
+    background_color: '#2d1b69',
+    surface_color: 'rgba(255,255,255,0.1)',
+    text_color: '#ffffff',
+    primary_action_color: '#f59e0b',
+    secondary_action_color: '#8b5cf6',
+    font_family: 'Baloo 2',
+    font_size: 16
+  };
+
+  const TOTAL_ROUNDS = 10;
+  const BALLOON_COLORS = [
+    { body: '#ff6b8a', shine: '#ff9eb5', shadow: '#cc3366' },
+    { body: '#4ecdc4', shine: '#7eddd6', shadow: '#2a9d8f' },
+    { body: '#ffe66d', shine: '#fff0a0', shadow: '#e6b800' },
+    { body: '#a78bfa', shine: '#c4b5fd', shadow: '#7c3aed' },
+    { body: '#fb923c', shine: '#fdba74', shadow: '#ea580c' },
+    { body: '#38bdf8', shine: '#7dd3fc', shadow: '#0284c7' },
+    { body: '#f472b6', shine: '#f9a8d4', shadow: '#db2777' },
+    { body: '#34d399', shine: '#6ee7b7', shadow: '#059669' }
+  ];
+
+  let state = {
+    round: 0,
+    score: 0,
+    questions: [],
+    currentQ: null,
+    answered: false,
+    wrongThisRound: false
+  };
+
+  // ── Generate questions ──
+  function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+  function generateQuestions() {
+    const qs = [];
+    for (let i = 0; i < TOTAL_ROUNDS; i++) {
+      const a = randInt(100, 899);
+      const b = randInt(100, 999 - Math.min(a, 500));
+      const correct = a + b;
+
+      // Generate 3 wrong answers
+      const wrongSet = new Set();
+      while (wrongSet.size < 3) {
+        let offset = randInt(1, 3) * 100 * (Math.random() < 0.5 ? 1 : -1);
+        if (offset === 0) offset = 100;
+        let w = correct + offset;
+        // Also add close-by wrong answers
+        if (wrongSet.size >= 1) {
+          const smallOffset = randInt(1, 5) * 10 * (Math.random() < 0.5 ? 1 : -1);
+          w = correct + smallOffset;
+        }
+        if (w > 0 && w !== correct && !wrongSet.has(w)) wrongSet.add(w);
+      }
+
+      const options = [correct, ...wrongSet];
+      // Shuffle
+      for (let j = options.length - 1; j > 0; j--) {
+        const k = randInt(0, j);
+        [options[j], options[k]] = [options[k], options[j]];
+      }
+
+      qs.push({ a, b, correct, options });
+    }
+    return qs;
+  }
+
+  // ── Create stars background ──
+  function createStars() {
+    const c = document.getElementById('stars-container');
+    c.innerHTML = '';
+    for (let i = 0; i < 40; i++) {
+      const s = document.createElement('div');
+      s.className = 'absolute rounded-full';
+      const size = Math.random() < 0.3 ? 3 : Math.random() < 0.6 ? 2 : 1;
+      s.style.cssText = `width:${size}px;height:${size}px;background:white;opacity:${0.3 + Math.random()*0.5};top:${randInt(2,50)}%;left:${randInt(1,99)}%;`;
+      c.appendChild(s);
+    }
+  }
+
+  // ── Draw balloon SVG ──
+  function balloonSVG(color, label) {
+    return `
+    <svg viewBox="0 0 120 170" class="w-full h-full">
+      <defs>
+        <radialGradient id="bg_${label}" cx="40%" cy="35%" r="55%">
+          <stop offset="0%" stop-color="${color.shine}"/>
+          <stop offset="70%" stop-color="${color.body}"/>
+          <stop offset="100%" stop-color="${color.shadow}"/>
+        </radialGradient>
+        <filter id="glow_${label}">
+          <feGaussianBlur stdDeviation="2" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <!-- String -->
+      <path d="M60 130 Q58 145, 55 165" stroke="${color.shadow}" stroke-width="1.5" fill="none" opacity="0.6"/>
+      <!-- Knot -->
+      <polygon points="56,130 64,130 60,137" fill="${color.shadow}"/>
+      <!-- Balloon body -->
+      <ellipse cx="60" cy="72" rx="46" ry="56" fill="url(#bg_${label})" filter="url(#glow_${label})"/>
+      <!-- Highlight -->
+      <ellipse cx="42" cy="52" rx="14" ry="18" fill="white" opacity="0.2" transform="rotate(-15 42 52)"/>
+      <!-- Number -->
+      <text x="60" y="78" text-anchor="middle" font-family="'Baloo 2', cursive" font-size="22" font-weight="800" fill="white" stroke="rgba(0,0,0,0.15)" stroke-width="0.5">${label}</text>
+    </svg>`;
+  }
+
+  // ── Render balloons ──
+  function renderRound() {
+    const q = state.questions[state.round];
+    state.currentQ = q;
+    state.answered = false;
+    state.wrongThisRound = false;
+
+    // Update question
+    document.getElementById('math-expression').innerHTML = `${q.a} <span class="text-yellow-300">+</span> ${q.b} <span class="text-purple-300">=</span> <span class="text-yellow-300">?</span>`;
+
+    // Update progress
+    document.getElementById('current-round').textContent = state.round + 1;
+    document.getElementById('progress-bar').style.width = `${(state.round / TOTAL_ROUNDS) * 100}%`;
+
+    // Hide next button & feedback
+    document.getElementById('next-btn').classList.add('hidden');
+    const fb = document.getElementById('feedback-msg');
+    fb.style.opacity = '0';
+    fb.textContent = '';
+
+    // Shuffle balloon colors
+    const shuffledColors = [...BALLOON_COLORS].sort(() => Math.random() - 0.5);
+
+    const grid = document.getElementById('balloons-grid');
+    grid.innerHTML = '';
+
+    q.options.forEach((opt, i) => {
+      const colorSet = shuffledColors[i % shuffledColors.length];
+      const delay = i * 0.1;
+
+      const div = document.createElement('div');
+      div.className = 'balloon-container balloon-idle balloon-pop-in flex items-center justify-center';
+      div.style.cssText = `animation-delay: ${delay}s, ${delay}s; min-height: 140px;`;
+      div.setAttribute('data-value', opt);
+      div.setAttribute('data-index', i);
+      div.innerHTML = balloonSVG(colorSet, opt);
+
+      div.addEventListener('click', () => handleBalloonClick(div, opt, colorSet));
+      grid.appendChild(div);
+    });
+  }
+
+  // ── Handle balloon click ──
+  function handleBalloonClick(el, value, colorSet) {
+    if (state.answered) return;
+
+    const config = window.elementSdk ? window.elementSdk.config : defaultConfig;
+    const isCorrect = value === state.currentQ.correct;
+
+    if (isCorrect) {
+      state.answered = true;
+      if (!state.wrongThisRound) {
+        state.score += 10;
+      }
+      updateScore();
+
+      // Disable all balloons
+      document.querySelectorAll('.balloon-container').forEach(b => b.classList.add('disabled'));
+
+      // Fly away animation
+      el.classList.remove('balloon-idle');
+      el.classList.add('balloon-fly');
+
+      // Star burst effect
+      createStarBurst(el);
+
+      // Confetti
+      spawnConfetti(20);
+
+      // Show feedback
+      const fb = document.getElementById('feedback-msg');
+      fb.textContent = config.correct_text || defaultConfig.correct_text;
+      fb.style.color = '#4ade80';
+      fb.style.opacity = '1';
+
+      // Show correct answer display after a beat
+      setTimeout(() => {
+        fb.innerHTML = `${config.correct_text || defaultConfig.correct_text}<br><span style="color:#fde68a;font-size:0.9em;">${state.currentQ.a} + ${state.currentQ.b} = ${state.currentQ.correct}</span>`;
+      }, 600);
+
+      // Show next button
+      setTimeout(() => {
+        if (state.round < TOTAL_ROUNDS - 1) {
+          document.getElementById('next-btn').classList.remove('hidden');
+          document.getElementById('next-btn').classList.add('pulse-anim');
+        } else {
+          showGameOver();
+        }
+      }, 1200);
+
+    } else {
+      state.wrongThisRound = true;
+
+      // Deflate animation
+      el.classList.remove('balloon-idle');
+      el.classList.add('balloon-deflate');
+
+      // Shake the question area
+      const qa = document.getElementById('question-area');
+      qa.classList.add('shake-anim');
+      setTimeout(() => qa.classList.remove('shake-anim'), 600);
+
+      // Show wrong feedback
+      const fb = document.getElementById('feedback-msg');
+      fb.textContent = config.wrong_text || defaultConfig.wrong_text;
+      fb.style.color = '#fb7185';
+      fb.style.opacity = '1';
+
+      // Fade out wrong message after delay
+      setTimeout(() => { fb.style.opacity = '0'; }, 1800);
+    }
+  }
+
+  // ── Star burst effect ──
+  function createStarBurst(el) {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const emojis = ['⭐', '✨', '🌟', '💫'];
+    for (let i = 0; i < 6; i++) {
+      const star = document.createElement('div');
+      star.className = 'star-burst';
+      star.textContent = emojis[i % emojis.length];
+      star.style.cssText = `position:fixed;left:${cx + (Math.random()-0.5)*80}px;top:${cy + (Math.random()-0.5)*80}px;font-size:${18+Math.random()*14}px;z-index:101;pointer-events:none;`;
+      star.style.animation = `starBurst ${0.6+Math.random()*0.4}s ease-out forwards`;
+      document.body.appendChild(star);
+      setTimeout(() => star.remove(), 1200);
+    }
+  }
+
+  // ── Confetti ──
+  function spawnConfetti(count) {
+    const colors = ['#ff6b8a','#4ecdc4','#ffe66d','#a78bfa','#fb923c','#38bdf8','#f472b6','#34d399'];
+    for (let i = 0; i < count; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      const size = 6 + Math.random() * 8;
+      piece.style.cssText = `left:${randInt(10,90)}%;top:-10px;width:${size}px;height:${size * (0.5+Math.random())}px;background:${colors[randInt(0,colors.length-1)]};animation-delay:${Math.random()*0.5}s;animation-duration:${2+Math.random()*1.5}s;border-radius:${Math.random()>0.5?'50%':'2px'};`;
+      document.body.appendChild(piece);
+      setTimeout(() => piece.remove(), 4000);
+    }
+  }
+
+  // ── Update score display ──
+  function updateScore() {
+    const el = document.getElementById('score-num');
+    el.textContent = state.score;
+    el.parentElement.style.transform = 'scale(1.2)';
+    setTimeout(() => el.parentElement.style.transform = 'scale(1)', 300);
+  }
+
+  // ── Next round ──
+  function nextRound() {
+    state.round++;
+    document.getElementById('next-btn').classList.remove('pulse-anim');
+    renderRound();
+  }
+
+  // ── Game Over ──
+  function showGameOver() {
+    setTimeout(() => {
+      document.getElementById('balloons-grid').classList.add('hidden');
+      document.getElementById('question-area').classList.add('hidden');
+      document.getElementById('feedback-area').classList.add('hidden');
+      document.getElementById('next-btn').classList.add('hidden');
+
+      const ov = document.getElementById('game-over');
+      ov.classList.remove('hidden');
+      ov.classList.add('slide-up');
+
+      document.getElementById('final-score').textContent = state.score;
+      document.getElementById('progress-bar').style.width = '100%';
+
+      const maxScore = TOTAL_ROUNDS * 10;
+      const pct = state.score / maxScore;
+      const stars = pct >= 0.9 ? '⭐⭐⭐' : pct >= 0.7 ? '⭐⭐' : pct >= 0.4 ? '⭐' : '';
+      document.getElementById('final-stars').textContent = stars;
+
+      const msgs = pct >= 0.9 ? 'Xuất sắc! Bạn là nhà toán học tài ba! 🧠' : pct >= 0.7 ? 'Rất giỏi! Cố gắng thêm chút nữa nhé! 💪' : pct >= 0.4 ? 'Khá tốt! Hãy luyện tập thêm nha! 📚' : 'Đừng nản, hãy thử lại nhé! 🌈';
+      document.getElementById('final-msg').textContent = msgs;
+
+      spawnConfetti(40);
+    }, 800);
+  }
+
+  // ── Restart ──
+  function restartGame() {
+    document.getElementById('game-over').classList.add('hidden');
+    document.getElementById('balloons-grid').classList.remove('hidden');
+    document.getElementById('question-area').classList.remove('hidden');
+    document.getElementById('feedback-area').classList.remove('hidden');
+
+    state = { round: 0, score: 0, questions: generateQuestions(), currentQ: null, answered: false, wrongThisRound: false };
+    updateScore();
+    renderRound();
+  }
+
+  // ── Element SDK ──
+  if (!window.elementSdk) {
+    window.elementSdk = {
+      config: defaultConfig,
+      init: function(options) { applyConfig(options.defaultConfig); },
+      setConfig: function() {}
+    };
+  }
+
+  function applyConfig(config) {
+    const title = config.game_title || defaultConfig.game_title;
+    document.getElementById('game-title').textContent = '🎈 ' + title;
+
+    const qLabel = config.question_text || defaultConfig.question_text;
+    document.getElementById('question-label').textContent = qLabel;
+
+    const font = config.font_family || defaultConfig.font_family;
+    const baseStack = "cursive";
+    document.body.style.fontFamily = `'${font}', ${baseStack}`;
+
+    const baseSize = config.font_size || defaultConfig.font_size;
+    document.getElementById('game-title').style.fontSize = `${baseSize * 2.5}px`;
+    document.getElementById('question-label').style.fontSize = `${baseSize * 0.9}px`;
+  }
+
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => { applyConfig(config); },
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        {
+          get: () => config.background_color || defaultConfig.background_color,
+          set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+        },
+        {
+          get: () => config.surface_color || defaultConfig.surface_color,
+          set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+        },
+        {
+          get: () => config.text_color || defaultConfig.text_color,
+          set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+        },
+        {
+          get: () => config.primary_action_color || defaultConfig.primary_action_color,
+          set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); }
+        },
+        {
+          get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+          set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); }
+        }
+      ],
+      borderables: [],
+      fontEditable: {
+        get: () => config.font_family || defaultConfig.font_family,
+        set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+      },
+      fontSizeable: {
+        get: () => config.font_size || defaultConfig.font_size,
+        set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+      }
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['game_title', config.game_title || defaultConfig.game_title],
+      ['question_text', config.question_text || defaultConfig.question_text],
+      ['correct_text', config.correct_text || defaultConfig.correct_text],
+      ['wrong_text', config.wrong_text || defaultConfig.wrong_text]
+    ])
+  });
+
+  // ── Init ──
+  createStars();
+  state.questions = generateQuestions();
+  renderRound();
+  lucide.createIcons();
+</script>
+</body>
+</html>
